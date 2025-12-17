@@ -4,6 +4,7 @@ import * as mammoth from 'mammoth';
 
 const DysTextAdapter = () => {
   const [text, setText] = useState('');
+  const [librariesLoaded, setLibrariesLoaded] = useState(false);
   const [settings, setSettings] = useState({
     fontSize: 18,
     fontFamily: 'OpenDyslexic',
@@ -19,6 +20,46 @@ const DysTextAdapter = () => {
   const [showSettings, setShowSettings] = useState(true);
   const fileInputRef = useRef(null);
   const [isReading, setIsReading] = useState(false);
+
+  // Chargement des bibliothèques externes
+  React.useEffect(() => {
+    const loadLibraries = async () => {
+      try {
+        // Charger PDF.js
+        if (!window['pdfjs-dist/build/pdf']) {
+          const script1 = document.createElement('script');
+          script1.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          script1.async = true;
+          document.head.appendChild(script1);
+          
+          await new Promise((resolve, reject) => {
+            script1.onload = resolve;
+            script1.onerror = reject;
+          });
+        }
+        
+        // Charger JSZip
+        if (!window.JSZip) {
+          const script2 = document.createElement('script');
+          script2.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+          script2.async = true;
+          document.head.appendChild(script2);
+          
+          await new Promise((resolve, reject) => {
+            script2.onload = resolve;
+            script2.onerror = reject;
+          });
+        }
+        
+        setLibrariesLoaded(true);
+      } catch (error) {
+        console.error('Erreur lors du chargement des bibliothèques:', error);
+        setLibrariesLoaded(true); // Continuer même en cas d'erreur
+      }
+    };
+    
+    loadLibraries();
+  }, []);
 
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('');
@@ -71,10 +112,12 @@ const DysTextAdapter = () => {
       const pdfjsLib = window['pdfjs-dist/build/pdf'];
       
       if (!pdfjsLib) {
-        throw new Error('Bibliothèque PDF.js non disponible');
+        throw new Error('PDF.js n\'est pas encore chargé. Veuillez réessayer dans quelques secondes.');
       }
 
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
 
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdf = await loadingTask.promise;
@@ -105,7 +148,7 @@ const DysTextAdapter = () => {
       const JSZip = window.JSZip;
       
       if (!JSZip) {
-        throw new Error('Bibliothèque JSZip non disponible');
+        throw new Error('JSZip n\'est pas encore chargé. Veuillez réessayer dans quelques secondes.');
       }
 
       const arrayBuffer = await file.arrayBuffer();
@@ -228,10 +271,11 @@ const DysTextAdapter = () => {
           font-family: 'OpenDyslexic';
           src: url('https://cdnjs.cloudflare.com/ajax/libs/open-dyslexic/3.0.0/OpenDyslexic-Regular.woff2') format('woff2');
         }
+        @keyframes spin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
       `}</style>
-      
-      <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-      <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
       
       {/* Header */}
       <div style={{
@@ -507,12 +551,18 @@ const DysTextAdapter = () => {
               </div>
             )}
             
-            <style>{`
-              @keyframes spin {
-                0% { transform: rotate(0deg); }
-                100% { transform: rotate(360deg); }
-              }
-            `}</style>
+            {!librariesLoaded && (
+              <div style={{
+                padding: '12px',
+                backgroundColor: '#FFF3CD',
+                borderRadius: '6px',
+                marginBottom: '12px',
+                color: '#856404',
+                fontSize: '13px'
+              }}>
+                ⏳ Chargement des bibliothèques pour PDF et ODT...
+              </div>
+            )}
             
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
               <button
